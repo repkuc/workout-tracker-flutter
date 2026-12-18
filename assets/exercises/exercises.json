@@ -9,6 +9,7 @@
   {"id": "chest_8", "nameRu": "Жим на наклонной скамье", "nameLv": "Spiešana uz slīpa soliņa", "nameEn": "Incline Bench Press", "muscleGroup": "chest"},
   {"id": "chest_9", "nameRu": "Жим гантелей на наклонной скамье", "nameLv": "Hanteles spiešana uz slīpa soliņa", "nameEn": "Incline Dumbbell Press", "muscleGroup": "chest"},
   {"id": "chest_10", "nameRu": "Отжимания от пола", "nameLv": "Atspiešanās no grīdas", "nameEn": "Push-ups", "muscleGroup": "chest"},
+  {"id": "chest_11", "nameRu": "Бабочка (сведение в тренажёре)", "nameLv": "Tauriņš trenažierī", "nameEn": "Pec Deck (Butterfly)", "muscleGroup": "chest"},
 
   {"id": "back_1", "nameRu": "Подтягивания", "nameLv": "Pievilkšanās", "nameEn": "Pull-ups", "muscleGroup": "back"},
   {"id": "back_2", "nameRu": "Тяга штанги в наклоне", "nameLv": "Stieņa vilkšana noliekumā", "nameEn": "Barbell Row", "muscleGroup": "back"},
@@ -21,6 +22,8 @@
   {"id": "back_9", "nameRu": "Тяга штанги обратным хватом", "nameLv": "Stieņa vilkšana noliekumā ar apgriezto satvērienu", "nameEn": "Reverse Grip Barbell Row", "muscleGroup": "back"},
   {"id": "back_10", "nameRu": "Подтягивания обратным хватом", "nameLv": "Pievilkšanās ar apgriezto satvērienu", "nameEn": "Chin-ups", "muscleGroup": "back"},
   {"id": "back_11", "nameRu": "Тяга вертикального блока обратным хватом", "nameLv": "Vertikālā bloka vilkšana ar apgriezto satvērienu", "nameEn": "Underhand Lat Pulldown", "muscleGroup": "back"},
+  {"id": "back_12", "nameRu": "Тяга гантелей с упором грудью", "nameLv": "Hanteļu vilkšana ar krūšu atbalstu", "nameEn": "Chest-Supported Dumbbell Row", "muscleGroup": "back"},
+  {"id": "back_13", "nameRu": "Тяга вертикального блока нейтральным хватом", "nameLv": "Vertikālā bloka vilkšana ar neitrālu satvērienu", "nameEn": "Neutral Grip Lat Pulldown", "muscleGroup": "back"},
 
   {"id": "legs_1", "nameRu": "Приседания со штангой", "nameLv": "Pietupieni ar stieni", "nameEn": "Barbell Squat", "muscleGroup": "legs"},
   {"id": "legs_2", "nameRu": "Жим платформы ногами", "nameLv": "Kāju preses mašīna", "nameEn": "Leg Press", "muscleGroup": "legs"},
@@ -30,6 +33,10 @@
   {"id": "legs_6", "nameRu": "Икры стоя", "nameLv": "Ikru muskuļi stāvus", "nameEn": "Standing Calf Raise", "muscleGroup": "legs"},
   {"id": "legs_7", "nameRu": "Икры сидя", "nameLv": "Ikru muskuļi sēdus", "nameEn": "Seated Calf Raise", "muscleGroup": "legs"},
   {"id": "legs_8", "nameRu": "Румынская тяга", "nameLv": "Rumāņu vilkšana", "nameEn": "Romanian Deadlift", "muscleGroup": "legs"},
+  {"id": "legs_9", "nameRu": "Гоблет-присед", "nameLv": "Gobleta pietupieni", "nameEn": "Goblet Squat", "muscleGroup": "legs"},
+  {"id": "legs_10", "nameRu": "Сгибание ног сидя", "nameLv": "Kāju saliekšana sēdus", "nameEn": "Seated Leg Curl", "muscleGroup": "legs"},
+  {"id": "legs_11", "nameRu": "Ягодичный мост со штангой", "nameLv": "Sēžas tilts ar stieni", "nameEn": "Barbell Glute Bridge", "muscleGroup": "legs"},
+  {"id": "legs_12", "nameRu": "Обратные выпады с гантелями", "nameLv": "Izklupieni atpakaļ ar hantelēm", "nameEn": "Dumbbell Reverse Lunge", "muscleGroup": "legs"},
 
   {"id": "shoulders_1", "nameRu": "Армейский жим", "nameLv": "Militārā spiešana", "nameEn": "Military Press", "muscleGroup": "shoulders"},
   {"id": "shoulders_2", "nameRu": "Жим гантелей сидя", "nameLv": "Hanteles spiešana sēdus", "nameEn": "Dumbbell Shoulder Press", "muscleGroup": "shoulders"},
@@ -59,5 +66,6 @@
   {"id": "abs_6", "nameRu": "Подъём ног в висе", "nameLv": "Kāju celšana karājoties", "nameEn": "Hanging Leg Raises", "muscleGroup": "abs"},
   {"id": "abs_7", "nameRu": "Велосипед", "nameLv": "Velosipēds", "nameEn": "Bicycle Crunches", "muscleGroup": "abs"},
   {"id": "abs_8", "nameRu": "Скалолаз", "nameLv": "Kalnā kāpējs", "nameEn": "Mountain Climbers", "muscleGroup": "abs"},
-  {"id": "abs_9", "nameRu": "Книжка", "nameLv": "Saliekšanās „nazis”", "nameEn": "Jackknife Sit-up", "muscleGroup": "abs"}
+  {"id": "abs_9", "nameRu": "Книжка", "nameLv": "Saliekšanās „nazis”", "nameEn": "Jackknife Sit-up", "muscleGroup": "abs"},
+  {"id": "abs_10", "nameRu": "Мёртвый жук", "nameLv": "Beigtā vabole (Dead bug)", "nameEn": "Dead Bug", "muscleGroup": "abs"}
 ]

@@ -4,7 +4,7 @@ Decision (2026-10-15): for the first version of exercise demo animations we use 
 
 Image URL pattern: `https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/<image path>` (paths below). Plan: download, resize (~320 px), bundle under assets, add an image field to ExerciseTemplate. Custom user exercises have no image and keep the current icon.
 
-All 56 built-in exercises (`assets/exercises/exercises.json`) are matched. The first 48 were reviewed visually by Arturs; the 8 added on 2026-10-29 (`chest_9`, `chest_10`, `back_9`–`back_11`, `shoulders_9`, `arms_9`, `abs_9`) were picked from the folders below, resized to max 400 px WebP and added by hand.
+All 64 built-in exercises (`assets/exercises/exercises.json`) are matched. The first 48 were reviewed visually by Arturs; the 8 added on 2026-10-29 (`chest_9`, `chest_10`, `back_9`–`back_11`, `shoulders_9`, `arms_9`, `abs_9`) and the 8 added on 2026-12-18 (`chest_11`, `back_12`, `back_13`, `legs_9`–`legs_12`, `abs_10`) were picked from the folders below, resized to max 400 px WebP and added by hand.
 
 | App id | Our name (RU) | Our name (EN) | free-exercise-db name | Images |
 |---|---|---|---|---|
@@ -18,6 +18,7 @@ All 56 built-in exercises (`assets/exercises/exercises.json`) are matched. The f
 | chest_8 | Жим на наклонной скамье | Incline Bench Press | Barbell Incline Bench Press - Medium Grip | Barbell_Incline_Bench_Press_-_Medium_Grip/0.jpg, Barbell_Incline_Bench_Press_-_Medium_Grip/1.jpg |
 | chest_9 | Жим гантелей на наклонной скамье | Incline Dumbbell Press | Incline Dumbbell Press | Incline_Dumbbell_Press/0.jpg, Incline_Dumbbell_Press/1.jpg |
 | chest_10 | Отжимания от пола | Push-ups | Pushups | Pushups/0.jpg, Pushups/1.jpg |
+| chest_11 | Бабочка (сведение в тренажёре) | Pec Deck (Butterfly) | Butterfly | Butterfly/0.jpg, Butterfly/1.jpg |
 | back_1 | Подтягивания | Pull-ups | Pullups | Pullups/0.jpg, Pullups/1.jpg |
 | back_2 | Тяга штанги в наклоне | Barbell Row | Bent Over Barbell Row | Bent_Over_Barbell_Row/0.jpg, Bent_Over_Barbell_Row/1.jpg |
 | back_3 | Тяга гантели одной рукой | One Arm Dumbbell Row | One-Arm Dumbbell Row | One-Arm_Dumbbell_Row/0.jpg, One-Arm_Dumbbell_Row/1.jpg |
@@ -29,6 +30,8 @@ All 56 built-in exercises (`assets/exercises/exercises.json`) are matched. The f
 | back_9 | Тяга штанги обратным хватом | Reverse Grip Barbell Row | Bent Over Barbell Row (the source's Reverse_Grip_Bent-Over_Rows has two identical frames, so the regular row photos are used, same as back_2) | Bent_Over_Barbell_Row/0.jpg, Bent_Over_Barbell_Row/1.jpg |
 | back_10 | Подтягивания обратным хватом | Chin-ups | Chin-Up | Chin-Up/0.jpg, Chin-Up/1.jpg |
 | back_11 | Тяга вертикального блока обратным хватом | Underhand Lat Pulldown | Underhand Cable Pulldowns | Underhand_Cable_Pulldowns/0.jpg, Underhand_Cable_Pulldowns/1.jpg |
+| back_12 | Тяга гантелей с упором грудью | Chest-Supported Dumbbell Row | Dumbbell Incline Row | Dumbbell_Incline_Row/0.jpg, Dumbbell_Incline_Row/1.jpg |
+| back_13 | Тяга вертикального блока нейтральным хватом | Neutral Grip Lat Pulldown | V-Bar Pulldown | V-Bar_Pulldown/0.jpg, V-Bar_Pulldown/1.jpg |
 | legs_1 | Приседания со штангой | Barbell Squat | Barbell Squat | Barbell_Squat/0.jpg, Barbell_Squat/1.jpg |
 | legs_2 | Жим платформы ногами | Leg Press | Leg Press | Leg_Press/0.jpg, Leg_Press/1.jpg |
 | legs_3 | Разгибание ног в тренажёре | Leg Extension | Leg Extensions | Leg_Extensions/0.jpg, Leg_Extensions/1.jpg |
@@ -37,6 +40,10 @@ All 56 built-in exercises (`assets/exercises/exercises.json`) are matched. The f
 | legs_6 | Икры стоя | Standing Calf Raise | Standing Calf Raises | Standing_Calf_Raises/0.jpg, Standing_Calf_Raises/1.jpg |
 | legs_7 | Икры сидя | Seated Calf Raise | Seated Calf Raise | Seated_Calf_Raise/0.jpg, Seated_Calf_Raise/1.jpg |
 | legs_8 | Румынская тяга | Romanian Deadlift | Romanian Deadlift | Romanian_Deadlift/0.jpg, Romanian_Deadlift/1.jpg |
+| legs_9 | Гоблет-присед | Goblet Squat | Goblet Squat | Goblet_Squat/0.jpg, Goblet_Squat/1.jpg |
+| legs_10 | Сгибание ног сидя | Seated Leg Curl | Seated Leg Curl | Seated_Leg_Curl/0.jpg, Seated_Leg_Curl/1.jpg |
+| legs_11 | Ягодичный мост со штангой | Barbell Glute Bridge | Barbell Glute Bridge | Barbell_Glute_Bridge/0.jpg, Barbell_Glute_Bridge/1.jpg |
+| legs_12 | Обратные выпады с гантелями | Dumbbell Reverse Lunge | Dumbbell Rear Lunge | Dumbbell_Rear_Lunge/0.jpg, Dumbbell_Rear_Lunge/1.jpg |
 | shoulders_1 | Армейский жим | Military Press | Standing Military Press | Standing_Military_Press/0.jpg, Standing_Military_Press/1.jpg |
 | shoulders_2 | Жим гантелей сидя | Dumbbell Shoulder Press | Dumbbell Shoulder Press | Dumbbell_Shoulder_Press/0.jpg, Dumbbell_Shoulder_Press/1.jpg |
 | shoulders_3 | Махи гантелями в стороны | Lateral Raises | Side Lateral Raise | Side_Lateral_Raise/0.jpg, Side_Lateral_Raise/1.jpg |
@@ -64,3 +71,4 @@ All 56 built-in exercises (`assets/exercises/exercises.json`) are matched. The f
 | abs_7 | Велосипед | Bicycle Crunches | Air Bike | Air_Bike/0.jpg, Air_Bike/1.jpg |
 | abs_8 | Скалолаз | Mountain Climbers | Mountain Climbers | Mountain_Climbers/0.jpg, Mountain_Climbers/1.jpg |
 | abs_9 | Книжка | Jackknife Sit-up | Jackknife Sit-Up | Jackknife_Sit-Up/0.jpg, Jackknife_Sit-Up/1.jpg |
+| abs_10 | Мёртвый жук | Dead Bug | Dead Bug | Dead_Bug/0.jpg, Dead_Bug/1.jpg |
