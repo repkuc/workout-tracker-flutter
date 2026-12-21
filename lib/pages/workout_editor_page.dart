@@ -150,6 +150,8 @@ class _WorkoutEditorPageState extends State<WorkoutEditorPage> {
       }
     }
 
+    // Экран закрыли во время загрузки — таймер запускать уже нельзя
+    if (!mounted) return;
     setState(() {
       _workout = workout;
       _originalExercises = originalExercises;
@@ -184,19 +186,9 @@ class _WorkoutEditorPageState extends State<WorkoutEditorPage> {
   Future<void> _startTimer() async {
     await _tickSaveChain; // сначала — несохранённые отметки подходов
     await _service.startWorkoutTimer(widget.workoutId);
+    // Секундный таймер запускает _loadWorkout (startedAt уже есть) — второй не нужен
     await _loadWorkout();
     _isPaused = false;
-
-    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (!mounted) return;
-      if (_isPaused) return; // ← не считаем если пауза
-      if (_workout?.startedAt != null) {
-        final startTime = DateTime.parse(_workout!.startedAt!);
-        final elapsed = DateTime.now().difference(startTime).inSeconds -
-            (_workout!.totalPausedSeconds);
-        setState(() => _elapsedSeconds = elapsed);
-      }
-    });
   }
 
 // Пауза/продолжение
