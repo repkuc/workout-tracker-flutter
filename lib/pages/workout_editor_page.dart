@@ -16,6 +16,7 @@ import '../widgets/exercise_display.dart';
 import '../widgets/exercise_info_button.dart';
 import '../widgets/step_button.dart';
 import '../widgets/exercise_goal.dart';
+import '../widgets/exercise_actions_menu.dart';
 
 class WorkoutEditorPage extends StatefulWidget {
   final String workoutId;
@@ -64,6 +65,15 @@ class _WorkoutEditorPageState extends State<WorkoutEditorPage> {
     return EdgeInsets.fromLTRB(15, 5, 15, buttonsHeight + 10);
   }
 
+  // Список упражнений: прокрутка и ключи карточек (id → ключ) — чтобы после
+  // перемещения карточка осталась на экране
+  final _listController = ScrollController();
+  final _cardKeys = <String, GlobalKey>{};
+
+  // Сообщение «Упражнение удалено — Отменить», пока оно на экране
+  ScaffoldMessengerState? _undoMessenger;
+  ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _undoSnackBar;
+
   // Контроллеры для формы добавления подхода
   final _repsController = TextEditingController();
   final _weightController = TextEditingController();
@@ -86,6 +96,9 @@ class _WorkoutEditorPageState extends State<WorkoutEditorPage> {
     _timer?.cancel(); // Останавливаем таймер при уничтожении страницы
     _restTimer?.cancel();
     _audioPlayer.dispose();
+    _listController.dispose();
+    // «Отменить» относится к этому экрану — вне редактора его не оставляем
+    WidgetsBinding.instance.addPostFrameCallback((_) => _hideUndoSnackBar());
     ReviewPromptService().editorClosed();
     super.dispose();
   }
@@ -709,11 +722,22 @@ class _WorkoutEditorPageState extends State<WorkoutEditorPage> {
       children: [
         Expanded(
           child: ListView.builder(
+            controller: _listController,
             padding: const EdgeInsets.all(16),
             itemCount: _workout!.exercises.length,
+            // Карточка находится по id упражнения, а не по месту — при
+            // перемещении она остаётся развёрнутой / свёрнутой, как была
+            findChildIndexCallback: (key) {
+              final index = _workout!.exercises.indexWhere(
+                  (e) => e.id == (key as ValueKey<String>).value);
+              return index == -1 ? null : index;
+            },
             itemBuilder: (context, index) {
               final exercise = _workout!.exercises[index];
-              return _buildExerciseCard(exercise);
+              return KeyedSubtree(
+                key: ValueKey<String>(exercise.id),
+                child: _buildExerciseCard(exercise, index),
+              );
             },
           ),
         ),
@@ -722,8 +746,9 @@ class _WorkoutEditorPageState extends State<WorkoutEditorPage> {
   }
 
   // Карточка одного упражнения (сворачиваемая)
-  Widget _buildExerciseCard(Exercise exercise) {
+  Widget _buildExerciseCard(Exercise exercise, int index) {
     return Card(
+      key: _cardKeys.putIfAbsent(exercise.id, GlobalKey.new),
       margin: const EdgeInsets.only(bottom: 12),
       elevation: 2,
       color: AppColors.surface,
@@ -738,8 +763,16 @@ class _WorkoutEditorPageState extends State<WorkoutEditorPage> {
         ),
       ),
       child: Theme(
-        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+        data: Theme.of(context).copyWith(
+          dividerColor: Colors.transparent,
+          // Меньше пустого места у стрелки и сверху / снизу: в шапке стоит ⋮
+          // высотой 48, а названию нужна ширина и на экране 320
+          listTileTheme:
+              const ListTileThemeData(horizontalTitleGap: 4, minVerticalPadding: 4),
+        ),
         child: ExpansionTile(
+          // Развёрнутость, выбранная пользователем, хранится по id упражнения
+          key: PageStorageKey<String>(exercise.id),
           initiallyExpanded: !exercise.isCompleted, // ← Свернуто если завершено
           tilePadding: const EdgeInsets.symmetric(
               horizontal: 10, vertical: 2), // Отступы заголовка
@@ -778,6 +811,17 @@ class _WorkoutEditorPageState extends State<WorkoutEditorPage> {
               // Демо упражнения (не сворачивает карточку)
               ExerciseInfoButton(
                   templateId: exercise.templateId, name: exercise.name),
+              // Меню ⋮: вверх / вниз / удалить. Завершённую тренировку не меняем
+              if (_workout!.status != 'done')
+                ExerciseMenuButton(
+                  title: exerciseDisplayName(context, exercise),
+                  onMoveUp:
+                      index > 0 ? () => _moveExercise(exercise.id, -1) : null,
+                  onMoveDown: index < _workout!.exercises.length - 1
+                      ? () => _moveExercise(exercise.id, 1)
+                      : null,
+                  onDelete: () => _onDeleteExercise(exercise.id),
+                ),
             ],
           ),
           // Цель из программы второй строкой под названием («🎯 4 × 8–12  2 / 4»).
@@ -1324,18 +1368,210 @@ class _WorkoutEditorPageState extends State<WorkoutEditorPage> {
     if (mounted) {
       _setLocalSetDone(exerciseId, setId, !isDone);
       if (isDone) _stopRestTimer();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(error != null
-              ? '${'workout.error'.tr()}: $error'
-              : 'workout.error'.tr()),
-          backgroundColor: AppColors.danger,
-          behavior: SnackBarBehavior.floating,
-          margin: _snackBarMargin(),
-        ),
-      );
+      _showSaveError(error);
     }
     return false;
+  }
+
+  // Красное сообщение «не сохранилось»
+  void _showSaveError(Object? error) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(error != null
+            ? '${'workout.error'.tr()}: $error'
+            : 'workout.error'.tr()),
+        backgroundColor: AppColors.danger,
+        behavior: SnackBarBehavior.floating,
+        margin: _snackBarMargin(),
+      ),
+    );
+  }
+
+  // Сохранить изменение списка упражнений (переместить / удалить / вернуть),
+  // которое уже показано на экране, — через ту же очередь, что и отметки
+  // подходов. Не получилось — revert возвращает список, показываем ошибку.
+  Future<void> _saveExerciseChange(
+      Future<bool> Function() save, VoidCallback revert) {
+    final shown = _workout;
+    final step = _tickSaveChain.then((_) async {
+      await WidgetsBinding.instance.endOfFrame;
+      Object? error;
+      bool saved = false;
+      try {
+        saved = await save();
+      } catch (e) {
+        error = e;
+      }
+      if (!mounted) return;
+      if (!saved) {
+        setState(revert);
+        _hideUndoSnackBar();
+        _showSaveError(error);
+      } else if (!identical(shown, _workout)) {
+        // Пока изменение ждало очереди, тренировку перечитали из хранилища
+        // (например, автостарт таймера) ещё без него — читаем заново
+        await _loadWorkout();
+      }
+    });
+    _tickSaveChain = step;
+    return step;
+  }
+
+  // Поменять упражнение местами с соседом: delta -1 — вверх, 1 — вниз
+  Future<void> _moveExercise(String exerciseId, int delta) async {
+    if (!_moveLocal(exerciseId, delta)) return;
+    setState(() {});
+    unawaited(_scrollToCard(exerciseId, delta));
+    await _saveExerciseChange(
+      () => _service.moveExercise(widget.workoutId, exerciseId, delta),
+      () => _moveLocal(exerciseId, -delta),
+    );
+  }
+
+  // Переместить в показанной тренировке (без хранилища и setState)
+  bool _moveLocal(String exerciseId, int delta) {
+    final exercises = _workout!.exercises;
+    final from = exercises.indexWhere((e) => e.id == exerciseId);
+    final to = from + delta;
+    if (from == -1 || to < 0 || to >= exercises.length) return false;
+    exercises.insert(to, exercises.removeAt(from));
+    WorkoutService.renumberExercises(exercises);
+    return true;
+  }
+
+  // Перемещённая карточка должна остаться на экране. Список строит только
+  // видимые карточки: если за высоким соседом её ещё нет — листаем к ней.
+  Future<void> _scrollToCard(String exerciseId, int delta) async {
+    for (var i = 0; i < 20; i++) {
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted || !_listController.hasClients) return;
+      final cardContext = _cardKeys[exerciseId]?.currentContext;
+      if (cardContext != null && cardContext.mounted) {
+        keepCardVisible(cardContext);
+        return;
+      }
+      final position = _listController.position;
+      position.jumpTo((position.pixels + delta * position.viewportDimension)
+          .clamp(position.minScrollExtent, position.maxScrollExtent));
+    }
+  }
+
+  // Удалить упражнение. Есть выполненные подходы — сначала спрашиваем.
+  Future<void> _onDeleteExercise(String exerciseId) async {
+    final index = _workout!.exercises.indexWhere((e) => e.id == exerciseId);
+    if (index == -1) return;
+    final exercise = _workout!.exercises[index];
+    if (exercise.doneSetsCount > 0 &&
+        await _confirmDeleteExercise(exercise) != true) {
+      return;
+    }
+    if (mounted) await _deleteExercise(exerciseId);
+  }
+
+  Future<bool?> _confirmDeleteExercise(Exercise exercise) {
+    final count = exercise.doneSetsCount;
+    // Форма слова зависит от числа: 1 подход, 2 подхода, 5 подходов
+    final form = Intl.pluralLogic(count,
+        locale: context.locale.languageCode,
+        one: 'one',
+        few: 'few',
+        other: 'other');
+    return showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AppDialog(
+        title: 'workout.delete_exercise'.tr(),
+        icon: Icons.warning_rounded,
+        iconColor: AppColors.danger,
+        borderColor: AppColors.danger,
+        content: Text(
+          'workout.delete_exercise_confirm_$form'.tr(namedArgs: {
+            'name': exerciseDisplayName(context, exercise),
+            'n': '$count',
+          }),
+          style: const TextStyle(color: AppColors.textMuted, fontSize: 13),
+        ),
+        actions: [
+          AppDialogCancelButton(
+            label: 'workout.cancel'.tr(),
+            onPressed: () => Navigator.pop(dialogContext, false),
+          ),
+          AppDialogConfirmButton(
+            label: 'workout.delete'.tr(),
+            color: AppColors.danger,
+            onPressed: () => Navigator.pop(dialogContext, true),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _deleteExercise(String exerciseId) async {
+    final index = _workout!.exercises.indexWhere((e) => e.id == exerciseId);
+    if (index == -1) return;
+    final exercise = _workout!.exercises[index];
+    // «Было» удалённого упражнения тоже уходит из сравнения в шапке
+    final original = _originalExercises[exerciseId];
+
+    void remove() {
+      _workout!.exercises.removeWhere((e) => e.id == exerciseId);
+      _originalExercises.remove(exerciseId);
+      WorkoutService.renumberExercises(_workout!.exercises);
+    }
+
+    void restore() {
+      final exercises = _workout!.exercises;
+      if (exercises.any((e) => e.id == exerciseId)) return;
+      exercises.insert(index.clamp(0, exercises.length), exercise);
+      if (original != null) _originalExercises[exerciseId] = original;
+      WorkoutService.renumberExercises(exercises);
+    }
+
+    setState(remove);
+    _showUndoSnackBar(() {
+      if (!mounted) return;
+      setState(restore);
+      _saveExerciseChange(
+        () => _service.restoreExercise(widget.workoutId, exercise, index),
+        remove,
+      );
+    });
+    await _saveExerciseChange(
+      () => _service.removeExercise(widget.workoutId, exerciseId),
+      restore,
+    );
+  }
+
+  // «Упражнение удалено — Отменить». Показываем сразу, вне очереди сообщений.
+  void _showUndoSnackBar(VoidCallback onUndo) {
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.clearSnackBars();
+    _undoMessenger = messenger;
+    final shown = messenger.showSnackBar(
+      SnackBar(
+        content: Text('workout.exercise_deleted'.tr()),
+        backgroundColor: AppColors.snackbarNeutral,
+        behavior: SnackBarBehavior.floating,
+        margin: _snackBarMargin(),
+        duration: const Duration(seconds: 5),
+        persist: false, // с кнопкой SnackBar иначе висел бы, пока не закроют
+        action: SnackBarAction(
+          label: 'workout.undo'.tr(),
+          textColor: AppColors.accent,
+          onPressed: onUndo,
+        ),
+      ),
+    );
+    _undoSnackBar = shown;
+    shown.closed.then((_) {
+      if (identical(_undoSnackBar, shown)) _undoSnackBar = null;
+    });
+  }
+
+  void _hideUndoSnackBar() {
+    if (_undoSnackBar == null) return;
+    _undoSnackBar = null;
+    // clear, а не hide: сообщение могло ещё стоять в очереди за предыдущим
+    if (_undoMessenger!.mounted) _undoMessenger!.clearSnackBars();
   }
 
   // Показать диалог добавления подхода
@@ -2601,6 +2837,7 @@ class _WorkoutEditorPageState extends State<WorkoutEditorPage> {
 
     if (success) {
       if (mounted) {
+        _hideUndoSnackBar(); // завершённую тренировку уже не меняем
         // Показываем уведомление
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(

@@ -324,18 +324,58 @@ class WorkoutService {
     return true;
   }
 
-  // Удалить упражнение
-  Future<bool> removeExercise(String workoutId, String exerciseId) async {
+  // Изменить список упражнений незавершённой тренировки: одно чтение, одна
+  // запись, position после изменения — снова 0…n-1. Завершённые тренировки
+  // не меняются (false). change возвращает false, если менять нечего.
+  Future<bool> _changeExercises(
+      String workoutId, bool Function(List<Exercise> exercises) change) async {
     final workouts = await loadAllWorkouts();
-    final wIndex = workouts.indexWhere((w) => w.id == workoutId);
+    final index = workouts.indexWhere((w) => w.id == workoutId);
+    if (index == -1 || workouts[index].status == 'done') return false;
 
-    if (wIndex == -1) return false;
-
-    workouts[wIndex].exercises.removeWhere((e) => e.id == exerciseId);
+    final exercises = workouts[index].exercises;
+    if (!change(exercises)) return false;
+    renumberExercises(exercises);
     await saveAllWorkouts(workouts);
-
     return true;
   }
+
+  // position упражнений = их место в списке
+  static void renumberExercises(List<Exercise> exercises) {
+    for (var i = 0; i < exercises.length; i++) {
+      exercises[i].position = i;
+    }
+  }
+
+  // Удалить упражнение
+  Future<bool> removeExercise(String workoutId, String exerciseId) =>
+      _changeExercises(workoutId, (exercises) {
+        final index = exercises.indexWhere((e) => e.id == exerciseId);
+        if (index == -1) return false;
+        exercises.removeAt(index);
+        return true;
+      });
+
+  // Вернуть удалённое упражнение (со всеми подходами) на место index
+  Future<bool> restoreExercise(
+          String workoutId, Exercise exercise, int index) =>
+      _changeExercises(workoutId, (exercises) {
+        // Уже на месте (удаление не сохранилось) — второй раз не вставляем
+        if (exercises.every((e) => e.id != exercise.id)) {
+          exercises.insert(index.clamp(0, exercises.length), exercise);
+        }
+        return true;
+      });
+
+  // Поменять упражнение местами с соседом: delta -1 — вверх, 1 — вниз
+  Future<bool> moveExercise(String workoutId, String exerciseId, int delta) =>
+      _changeExercises(workoutId, (exercises) {
+        final from = exercises.indexWhere((e) => e.id == exerciseId);
+        final to = from + delta;
+        if (from == -1 || to < 0 || to >= exercises.length) return false;
+        exercises.insert(to, exercises.removeAt(from));
+        return true;
+      });
 
   // Переключить статус завершенности упражнения
   Future<bool> toggleExerciseCompleted(

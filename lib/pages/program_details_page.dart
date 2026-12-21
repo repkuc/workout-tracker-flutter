@@ -29,10 +29,8 @@ import '../theme/app_colors.dart';
 import '../widgets/page_header.dart';
 import '../widgets/app_dialog.dart';
 import '../widgets/app_bottom_sheet.dart';
-import '../widgets/exercise_display.dart';
-import '../widgets/exercise_info_button.dart';
 import '../widgets/weekday_selector.dart';
-import '../widgets/exercise_plan_editor.dart';
+import '../widgets/day_exercises_editor.dart';
 import '../widgets/program_exercise_row.dart';
 
 class ProgramDetailsPage extends StatefulWidget {
@@ -492,39 +490,7 @@ class _ProgramDetailsPageState extends State<ProgramDetailsPage> {
                       letterSpacing: 1),
                 ),
                 const SizedBox(height: 8),
-                ...dayExercises.map((ex) {
-                  return Container(
-                    margin: const EdgeInsets.only(bottom: 6),
-                    padding: const EdgeInsets.fromLTRB(10, 4, 8, 4),
-                    decoration: BoxDecoration(
-                        color: AppColors.surfaceInset,
-                        borderRadius: BorderRadius.circular(8)),
-                    // Первая строка — название, ниже — подходы и «повторы от — до»
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                                child: Text(
-                                    programExerciseDisplayName(context, ex),
-                                    style: const TextStyle(
-                                        color: Colors.white, fontSize: 13))),
-                            ExerciseInfoButton(templateId: ex.templateId, name: ex.name),
-                            const SizedBox(width: 8),
-                            GestureDetector(
-                              onTap: () => setDialogState(
-                                  () => dayExercises.remove(ex)),
-                              child: const Icon(Icons.close,
-                                  color: AppColors.danger, size: 16),
-                            ),
-                          ],
-                        ),
-                        ExercisePlanEditor(key: ObjectKey(ex), exercise: ex),
-                      ],
-                    ),
-                  );
-                }).toList(),
+                DayExercisesEditor(exercises: dayExercises),
                 const SizedBox(height: 8),
                 if (libraryNote != null)
                   Padding(
