@@ -237,7 +237,7 @@ class _WorkoutDetailsPageState extends State<WorkoutDetailsPage> {
 
   Widget _buildSetItem(WorkoutSet set, int index) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
         color: AppColors.surfaceInset,
         borderRadius: BorderRadius.circular(8),
@@ -256,23 +256,28 @@ class _WorkoutDetailsPageState extends State<WorkoutDetailsPage> {
           ),
           const SizedBox(width: 6),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  '${set.reps} ${'workout.reps'.tr().toLowerCase()}',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 11,
-                    decoration: set.isDone ? TextDecoration.lineThrough : null,
+            // Две строки по высоте узкой ячейки; не влезло — уменьшаем, цифры не режем
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    '${set.reps} ${'workout.reps'.tr().toLowerCase()}',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 11,
+                      decoration: set.isDone ? TextDecoration.lineThrough : null,
+                    ),
                   ),
-                ),
-                Text(
-                  '${set.weight} ${'workout.kg'.tr()}',
-                  style: const TextStyle(color: AppColors.textMuted, fontSize: 10),
-                ),
-              ],
+                  Text(
+                    '${set.weight} ${'workout.kg'.tr()}',
+                    style: const TextStyle(color: AppColors.textMuted, fontSize: 10),
+                  ),
+                ],
+              ),
             ),
           ),
         ],

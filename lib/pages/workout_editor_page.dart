@@ -383,8 +383,9 @@ class _WorkoutEditorPageState extends State<WorkoutEditorPage> {
                 // Таймер
                 Expanded(
                   child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    height: 34, // как у кнопки паузы рядом
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
                     decoration: BoxDecoration(
                       color: _isPaused
                           ? AppColors.paused.withOpacity(0.15)
@@ -397,41 +398,53 @@ class _WorkoutEditorPageState extends State<WorkoutEditorPage> {
                         width: 1,
                       ),
                     ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          _isPaused ? Icons.pause : Icons.play_arrow,
-                          color: _isPaused
-                              ? AppColors.paused
-                              : AppColors.active,
-                          size: 14,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          _formatDuration(_elapsedSeconds),
-                          style: TextStyle(
+                    // Не влезло (крупный шрифт телефона) — уменьшаем целиком
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            _isPaused ? Icons.pause : Icons.play_arrow,
                             color: _isPaused
                                 ? AppColors.paused
-                                : Colors.white,
-                            fontSize: 13,
-                            fontWeight: FontWeight.bold,
-                            fontFeatures: const [FontFeature.tabularFigures()],
+                                : AppColors.active,
+                            size: 14,
                           ),
-                        ),
-                        if (_isPaused) ...[
                           const SizedBox(width: 4),
-                          Text(
-                            'workout.paused'.tr(),
-                            style: const TextStyle(
-                              color: AppColors.paused,
-                              fontSize: 9,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 1,
-                            ),
+                          // На паузе подпись — второй строкой под временем
+                          Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                _formatDuration(_elapsedSeconds),
+                                style: TextStyle(
+                                  color: _isPaused
+                                      ? AppColors.paused
+                                      : Colors.white,
+                                  fontSize: 13,
+                                  height: _isPaused ? 1.1 : null,
+                                  fontWeight: FontWeight.bold,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures()
+                                  ],
+                                ),
+                              ),
+                              if (_isPaused)
+                                Text(
+                                  'workout.paused'.tr(),
+                                  style: const TextStyle(
+                                    color: AppColors.paused,
+                                    fontSize: 9,
+                                    height: 1.1,
+                                    fontWeight: FontWeight.bold,
+                                    letterSpacing: 1,
+                                  ),
+                                ),
+                            ],
                           ),
                         ],
-                      ],
+                      ),
                     ),
                   ),
                 ),
