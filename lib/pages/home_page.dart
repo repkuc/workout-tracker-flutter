@@ -15,6 +15,10 @@ import '../widgets/start_workout.dart';
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
 
+  // Месяц, с которого открывается календарь; null — текущий. Только для тестов.
+  @visibleForTesting
+  static DateTime? initialMonth;
+
   @override
   State<HomePage> createState() => _HomePageState();
 }
@@ -29,7 +33,7 @@ class _HomePageState extends State<HomePage> with ReloadWhenVisible {
   bool _isLoading = true;
 
   // Текущий месяц на календаре
-  DateTime _calendarMonth = DateTime.now();
+  DateTime _calendarMonth = HomePage.initialMonth ?? DateTime.now();
   String _selectedColor = '#F97316'; // оранжевый по умолчанию
   List<String> _selectedMuscleGroups = [];
 
@@ -91,6 +95,7 @@ class _HomePageState extends State<HomePage> with ReloadWhenVisible {
       workoutByDate[w.date] = w;
     }
 
+    if (!mounted) return;
     setState(() {
       _completedWorkouts = workouts;
       _currentWorkout = draft;
@@ -143,51 +148,70 @@ class _HomePageState extends State<HomePage> with ReloadWhenVisible {
         child: _isLoading
             ? const Center(
                 child: CircularProgressIndicator(color: AppColors.accent))
-            : Column(
-                children: [
-                  // Шапка — фиксированная
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                    child: _buildHeader(),
-                  ),
-
-                  // Виджет веса — фиксированный
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: _buildWeightWidget(),
-                  ),
-
-                  const SizedBox(height: 10),
-
-                  // Календарь — занимает всё доступное место
-                  Expanded(
-                    flex: 5,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: _buildCalendar(),
-                    ),
-                  ),
-
-                  const SizedBox(height: 10),
-
-                  // Карточки статистики — фиксированная высота
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
+            : LayoutBuilder(
+                // Обычно страница ровно по высоте экрана и не прокручивается.
+                // Прокрутка включается, только если календарь не помещается
+                // даже с самыми низкими строками (см. _buildCalendar).
+                builder: (context, constraints) => SingleChildScrollView(
+                  child: ConstrainedBox(
+                    constraints:
+                        BoxConstraints(minHeight: constraints.maxHeight),
                     child: IntrinsicHeight(
-                      child: _buildStatsRow(),
+                      child: _buildContent(constraints.maxWidth),
                     ),
                   ),
-
-                  const SizedBox(height: 10),
-
-                  // Кнопка — фиксированная
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                    child: _buildStartButton(),
-                  ),
-                ],
+                ),
               ),
       ),
+    );
+  }
+
+  Widget _buildContent(double width) {
+    return Column(
+      children: [
+        // Шапка — фиксированная
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          child: _buildHeader(),
+        ),
+
+        // Виджет веса — фиксированный
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: _buildWeightWidget(),
+        ),
+
+        const SizedBox(height: 10),
+
+        // Календарь — занимает всё доступное место
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: _buildCalendar(width - 32),
+          ),
+        ),
+
+        const SizedBox(height: 10),
+
+        // Карточки статистики — фиксированная высота
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: IntrinsicHeight(
+            child: _buildStatsRow(width - 32),
+          ),
+        ),
+
+        // Тренировка идёт (в том числе на паузе) — её показывает
+        // ActiveWorkoutBanner, условие то же самое. Кнопка была бы второй
+        // такой же, поэтому её место отдаём календарю.
+        if (_currentWorkout?.startedAt != null)
+          const SizedBox(height: 12)
+        else
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+            child: _buildStartButton(),
+          ),
+      ],
     );
   }
 
@@ -373,12 +397,15 @@ class _HomePageState extends State<HomePage> with ReloadWhenVisible {
     return _nameColors[workout.name] ?? const Color(0xFFF97316);
   }
 
-  // Календарь с днями тренировок
-  Widget _buildCalendar() {
+  // Календарь с днями тренировок. Месяц всегда виден целиком: высота строки —
+  // обычная (ширина ячейки / 1.1) или меньше, если строкам не хватает места.
+  Widget _buildCalendar(double width) {
     final now = DateTime.now();
     final firstDay = DateTime(_calendarMonth.year, _calendarMonth.month, 1);
     final lastDay = DateTime(_calendarMonth.year, _calendarMonth.month + 1, 0);
     int startWeekday = firstDay.weekday - 1;
+    final rowCount = ((startWeekday + lastDay.day) / 7).ceil(); // 4, 5 или 6
+    final naturalRowHeight = (width - 24) / 7 / 1.1; // 24 — отступы карточки
 
     return Container(
       padding: const EdgeInsets.all(12),
@@ -402,12 +429,17 @@ class _HomePageState extends State<HomePage> with ReloadWhenVisible {
                       DateTime(_calendarMonth.year, _calendarMonth.month - 1);
                 }),
               ),
-              Text(
-                _monthHeader(context),
-                style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600),
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    _monthHeader(context),
+                    style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600),
+                  ),
+                ),
               ),
               IconButton(
                 icon: const Icon(Icons.chevron_right,
@@ -449,80 +481,31 @@ class _HomePageState extends State<HomePage> with ReloadWhenVisible {
 
           // Дни месяца — занимают всё оставшееся место
           Expanded(
-            child: GridView.builder(
-              shrinkWrap: false,
-              physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 7,
-                childAspectRatio: 1.1,
-              ),
-              itemCount: startWeekday + lastDay.day,
-              itemBuilder: (context, index) {
-                if (index < startWeekday) return const SizedBox();
-
-                final day = index - startWeekday + 1;
-                final date =
-                    DateTime(_calendarMonth.year, _calendarMonth.month, day);
-                final dateStr = '${date.year}-'
-                    '${date.month.toString().padLeft(2, '0')}-'
-                    '${day.toString().padLeft(2, '0')}';
-
-                final isToday = date.year == now.year &&
-                    date.month == now.month &&
-                    date.day == now.day;
-
-                final workout = _workoutByDate[dateStr];
-                final hasWorkout = workout != null;
-                final workoutColor =
-                    hasWorkout ? _getWorkoutColor(workout) : null;
-
-                return GestureDetector(
-                  onTap:
-                      hasWorkout ? () => _showWorkoutDaySheet(workout) : null,
-                  child: Container(
-                    margin: const EdgeInsets.all(1.5),
-                    decoration: BoxDecoration(
-                      color: isToday
-                          ? AppColors.accent
-                          : hasWorkout
-                              ? workoutColor!.withOpacity(0.15)
-                              : Colors.transparent,
-                      borderRadius: BorderRadius.circular(6),
-                      border: hasWorkout && !isToday
-                          ? Border.all(color: workoutColor!, width: 1)
-                          : null,
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          '$day',
-                          style: TextStyle(
-                            color: isToday
-                                ? Colors.white
-                                : hasWorkout
-                                    ? workoutColor
-                                    : Colors.white,
-                            fontSize: 11,
-                            fontWeight: hasWorkout || isToday
-                                ? FontWeight.bold
-                                : FontWeight.normal,
-                          ),
-                        ),
-                        if (hasWorkout && !isToday)
-                          Container(
-                            width: 4,
-                            height: 4,
-                            decoration: BoxDecoration(
-                              color: workoutColor,
-                              shape: BoxShape.circle,
+            child: Column(
+              children: [
+                for (int row = 0; row < rowCount; row++)
+                  // Flexible делит высоту поровну между строками
+                  Flexible(
+                    child: ConstrainedBox(
+                      // Ниже 24 dp (или высоты числа с точкой при крупном
+                      // шрифте) строка не сжимается — прокрутится страница
+                      constraints: BoxConstraints(
+                          minHeight: 24, maxHeight: naturalRowHeight),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (int column = 0; column < 7; column++)
+                            Expanded(
+                              child: _buildDayCell(
+                                  row * 7 + column - startWeekday + 1,
+                                  lastDay.day,
+                                  now),
                             ),
-                          ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
-                );
-              },
+              ],
             ),
           ),
         ],
@@ -530,11 +513,85 @@ class _HomePageState extends State<HomePage> with ReloadWhenVisible {
     );
   }
 
+  // День календаря; вне месяца — пустая ячейка
+  Widget _buildDayCell(int day, int daysInMonth, DateTime now) {
+    if (day < 1 || day > daysInMonth) return const SizedBox();
+
+    final date =
+        DateTime(_calendarMonth.year, _calendarMonth.month, day);
+    final dateStr = '${date.year}-'
+        '${date.month.toString().padLeft(2, '0')}-'
+        '${day.toString().padLeft(2, '0')}';
+
+    final isToday = date.year == now.year &&
+        date.month == now.month &&
+        date.day == now.day;
+
+    final workout = _workoutByDate[dateStr];
+    final hasWorkout = workout != null;
+    final workoutColor =
+        hasWorkout ? _getWorkoutColor(workout) : null;
+
+    return GestureDetector(
+      onTap:
+          hasWorkout ? () => _showWorkoutDaySheet(workout) : null,
+      child: Container(
+        margin: const EdgeInsets.all(1.5),
+        decoration: BoxDecoration(
+          color: isToday
+              ? AppColors.accent
+              : hasWorkout
+                  ? workoutColor!.withOpacity(0.15)
+                  : Colors.transparent,
+          borderRadius: BorderRadius.circular(6),
+          border: hasWorkout && !isToday
+              ? Border.all(color: workoutColor!, width: 1)
+              : null,
+        ),
+        // FittedBox — запас для очень крупного шрифта
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                '$day',
+                style: TextStyle(
+                  color: isToday
+                      ? Colors.white
+                      : hasWorkout
+                          ? workoutColor
+                          : Colors.white,
+                  fontSize: 11,
+                  fontWeight: hasWorkout || isToday
+                      ? FontWeight.bold
+                      : FontWeight.normal,
+                ),
+              ),
+              if (hasWorkout && !isToday)
+                Container(
+                  width: 4,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: workoutColor,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   // 3 карточки статистики
-  Widget _buildStatsRow() {
+  Widget _buildStatsRow(double width) {
+    final cardSize = (width - 20) / 3; // 20 — два промежутка
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _buildStatCard(
+          size: cardSize,
           icon: Icons.fitness_center,
           color: AppColors.count,
           value: '${_completedWorkouts.length}',
@@ -542,6 +599,7 @@ class _HomePageState extends State<HomePage> with ReloadWhenVisible {
         ),
         const SizedBox(width: 10),
         _buildStatCard(
+          size: cardSize,
           icon: Icons.monitor_weight,
           color: AppColors.volume,
           value: _formatVolume(_totalVolume),
@@ -549,6 +607,7 @@ class _HomePageState extends State<HomePage> with ReloadWhenVisible {
         ),
         const SizedBox(width: 10),
         _buildStatCard(
+          size: cardSize,
           icon: Icons.timer,
           color: AppColors.duration,
           value: _totalDuration > 0 ? _formatDuration(_totalDuration) : '—',
@@ -560,14 +619,16 @@ class _HomePageState extends State<HomePage> with ReloadWhenVisible {
 
   // Карточка статистики
   Widget _buildStatCard({
+    required double size,
     required IconData icon,
     required Color color,
     required String value,
     required String label,
   }) {
     return Expanded(
-      child: AspectRatio(
-        aspectRatio: 1, // ← всегда квадратные!
+      child: ConstrainedBox(
+        // Квадратные; выше — только если не помещается крупный шрифт
+        constraints: BoxConstraints(minHeight: size),
         child: Container(
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
@@ -634,7 +695,7 @@ class _HomePageState extends State<HomePage> with ReloadWhenVisible {
                   builder: (context) =>
                       WorkoutEditorPage(workoutId: _currentWorkout!.id),
                 ),
-              ).then((_) => _loadData());
+              ).then((_) => _onEditorClosed());
             }
           } else {
             await startWorkout(
@@ -1055,7 +1116,11 @@ class _HomePageState extends State<HomePage> with ReloadWhenVisible {
     );
   }
 
+  // После кадра и без спиннера — в тот же момент, что и баннер (ReloadWhenVisible).
+  // Сразу нельзя: на один кадр не было бы ни кнопки, ни баннера.
   void _onEditorClosed() {
-    if (mounted) _loadData();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _loadData(showSpinner: false);
+    });
   }
 }

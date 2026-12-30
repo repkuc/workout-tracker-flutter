@@ -1,27 +1,16 @@
-import 'dart:convert';
-import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:workout_diary/models/workout_models.dart';
 import 'package:workout_diary/pages/workout_editor_page.dart';
 import 'package:workout_diary/services/workout_service.dart';
 import 'package:workout_diary/widgets/active_workout_banner.dart';
 import 'package:workout_diary/widgets/start_workout.dart';
 
+import 'helpers/test_app.dart';
 import 'helpers/test_data.dart';
-
-// Переводы читаем с диска синхронно: загрузка ассетов в testWidgets зависает
-class _FileLoader extends AssetLoader {
-  const _FileLoader();
-  @override
-  Future<Map<String, dynamic>> load(String path, Locale locale) async =>
-      json.decode(File('$path/${locale.languageCode}.json').readAsStringSync());
-}
 
 const _texts = {
   'ru': [
@@ -68,57 +57,14 @@ Workout _draft() {
 }
 
 void main() {
-  setUpAll(() async {
-    TestWidgetsFlutterBinding.ensureInitialized();
-    SharedPreferences.setMockInitialValues({});
-    EasyLocalization.logger.enableBuildModes = []; // без отладочного вывода
-    await EasyLocalization.ensureInitialized();
-    // Настоящий Roboto — ширина текста как на телефоне
-    final fonts = Directory(
-        '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts');
-    final loader = FontLoader('Roboto');
-    for (final name in ['Roboto-Regular.ttf', 'Roboto-Bold.ttf']) {
-      final file = File('${fonts.path}/$name');
-      loader.addFont(
-          Future.value(ByteData.sublistView(file.readAsBytesSync())));
-    }
-    await loader.load();
-  });
+  setUpAll(initTestApp);
 
-  setUp(() {
-    // Звук таймера отдыха: в тестах плагина нет — на всё отвечаем «ок»
-    final messenger =
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    messenger.allMessagesHandler = (channel, handler, message) =>
-        channel.startsWith('xyz.luan/audioplayers')
-            ? Future.value(
-                const StandardMethodCodec().encodeSuccessEnvelope(null))
-            : handler?.call(message);
-    addTearDown(() => messenger.allMessagesHandler = null);
-  });
+  setUp(mockPlugins);
 
   // Приложение шириной 320 dp; child получает context внутри навигатора
   Future<void> pumpApp(WidgetTester tester, String lang, Widget child) async {
-    tester.view.physicalSize = const Size(320, 640) * 3;
-    tester.view.devicePixelRatio = 3;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(EasyLocalization(
-      supportedLocales: const [Locale('ru'), Locale('lv'), Locale('en')],
-      path: 'assets/translations',
-      assetLoader: const _FileLoader(),
-      startLocale: Locale(lang),
-      fallbackLocale: const Locale('en'),
-      saveLocale: false,
-      child: Builder(
-        builder: (context) => MaterialApp(
-          theme: ThemeData.dark(),
-          localizationsDelegates: context.localizationDelegates,
-          supportedLocales: context.supportedLocales,
-          locale: context.locale,
-          home: Scaffold(body: child),
-        ),
-      ),
-    ));
+    await pumpTestApp(tester, Scaffold(body: child),
+        lang: lang, size: const Size(320, 640));
     await tester.pumpAndSettle();
   }
 

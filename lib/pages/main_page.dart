@@ -66,7 +66,10 @@ class _MainPageState extends State<MainPage> with RouteAware {
         key: ValueKey(context.locale),
         children: [
           for (final (i, page) in _pages.indexed)
-            TabVisibility(visible: _isVisible(i), child: page),
+            // Главная перечитывает данные одновременно с баннером (даже если
+            // выбрана другая вкладка): на ней видна либо кнопка, либо баннер
+            TabVisibility(
+                visible: i == 0 ? !_covered : _isVisible(i), child: page),
         ],
       ),
 
