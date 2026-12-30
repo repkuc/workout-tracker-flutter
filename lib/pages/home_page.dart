@@ -10,6 +10,7 @@ import '../theme/app_colors.dart';
 import '../widgets/app_bottom_sheet.dart';
 import '../widgets/app_dialog.dart';
 import '../widgets/tab_visibility.dart';
+import '../widgets/start_workout.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -636,23 +637,19 @@ class _HomePageState extends State<HomePage> with ReloadWhenVisible {
               ).then((_) => _loadData());
             }
           } else {
-            final result = await _showCreateWorkoutDialog();
-            if (result == null) return;
-            final workout = await _service.createWorkout(
-              date: _service.getTodayDate(),
-              name: result['name'] as String,
-              color: result['color'] as String,
-              muscleGroups: result['muscleGroups'] as List<String>,
+            await startWorkout(
+              context,
+              build: () async {
+                final result = await _showCreateWorkoutDialog();
+                if (result == null) return null;
+                return _service.buildNewWorkout(
+                  name: result['name'] as String,
+                  color: result['color'] as String,
+                  muscleGroups: result['muscleGroups'] as List<String>,
+                );
+              },
+              onEditorClosed: _onEditorClosed,
             );
-            if (context.mounted) {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) =>
-                      WorkoutEditorPage(workoutId: workout.id),
-                ),
-              ).then((_) => _loadData());
-            }
           }
         },
         icon: Icon(hasDraft ? Icons.play_arrow : Icons.add_circle, size: 22),
@@ -995,7 +992,8 @@ class _HomePageState extends State<HomePage> with ReloadWhenVisible {
                 child: ElevatedButton.icon(
                   onPressed: () async {
                     Navigator.pop(context);
-                    await _repeatWorkout(workout.id);
+                    await repeatWorkout(this.context, workout.id,
+                        onEditorClosed: _onEditorClosed);
                   },
                   icon: const Icon(Icons.repeat, size: 18),
                   label: Text(
@@ -1057,23 +1055,7 @@ class _HomePageState extends State<HomePage> with ReloadWhenVisible {
     );
   }
 
-  Future<void> _repeatWorkout(String workoutId) async {
-    try {
-      final newWorkout = await _service.copyWorkout(workoutId);
-      if (mounted) {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) => WorkoutEditorPage(workoutId: newWorkout.id),
-          ),
-        ).then((_) => _loadData());
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${'workout.error'.tr()}: $e'), backgroundColor: AppColors.danger),
-        );
-      }
-    }
+  void _onEditorClosed() {
+    if (mounted) _loadData();
   }
 }

@@ -177,6 +177,32 @@ class Workout {
   double get doneVolume =>
       exercises.fold<double>(0, (sum, e) => sum + e.doneVolume);
 
+  // Сколько подходов отмечено во всей тренировке
+  int get doneSetsCount =>
+      exercises.fold<int>(0, (sum, e) => sum + e.doneSetsCount);
+
+  // Прошедшее время тренировки в секундах без пауз, не меньше 0.
+  // Единственное место расчёта: редактор, баннер и finishWorkout.
+  // На паузе время стоит на моменте её начала. now — для тестов.
+  int elapsedSeconds({DateTime? now}) {
+    final start = DateTime.tryParse(startedAt ?? '');
+    if (start == null) return 0;
+    final end = DateTime.tryParse(pausedAt ?? '') ?? now ?? DateTime.now();
+    final seconds = end.difference(start).inSeconds - totalPausedSeconds;
+    return seconds < 0 ? 0 : seconds;
+  }
+
+  // Закрыть незаконченную паузу: её время — в totalPausedSeconds.
+  // Паузы нет — ничего не меняется.
+  void closePause(DateTime now) {
+    final pauseStart = DateTime.tryParse(pausedAt ?? '');
+    if (pauseStart != null) {
+      final seconds = now.difference(pauseStart).inSeconds;
+      if (seconds > 0) totalPausedSeconds += seconds;
+    }
+    pausedAt = null;
+  }
+
   // Конвертация в JSON для сохранения
   Map<String, dynamic> toJson() => {
     'id': id,

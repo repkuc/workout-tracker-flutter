@@ -12,6 +12,7 @@ import 'program_service.dart';
 import 'exercise_library_service.dart';
 import 'exercise_id_migration.dart';
 import 'builtin_exercise_merge.dart';
+import 'program_link_repair.dart';
 import '../models/body_measurement_entry.dart';
 import '../models/exercise_template.dart';
 import '../models/program_models.dart';
@@ -123,6 +124,9 @@ class BackupService {
     // Свои дубликаты встроенных из бэкапа → объединить со встроенными
     // (force — проверяем все встроенные; ошибок наружу не бросает)
     await BuiltinExerciseMerge().run(force: true);
+    // В старых бэкапах есть повторы, потерявшие связь с программой
+    // (ошибок наружу не бросает)
+    await ProgramLinkRepair().run(force: true);
 
     return imported;
   }

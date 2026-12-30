@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
 import '../services/workout_service.dart';
 import '../services/review_prompt_service.dart';
+import '../services/record_check.dart';
 import '../models/workout_models.dart';
 import 'dart:async';
 import '../models/exercise_template.dart';
@@ -44,7 +45,9 @@ class _WorkoutEditorPageState extends State<WorkoutEditorPage> {
 
   Timer? _timer; // Таймер для отслеживания длительности тренировки
   int _elapsedSeconds = 0; // Прошедшее время в секундах
-  bool _isPaused = false; // Флаг, что тренировка на паузе
+  // На паузе ли тренировка — по сохранённому pausedAt, поэтому пауза
+  // остаётся и после закрытия редактора, и после перезапуска приложения
+  bool get _isPaused => _workout?.pausedAt != null;
   int _restSeconds = 0; // Сколько секунд уже на паузе
   int _restDuration = 120; // Длительность паузы в секундах (например, 2 минуты)
   Timer? _restTimer; // Таймер для паузы
@@ -155,28 +158,18 @@ class _WorkoutEditorPageState extends State<WorkoutEditorPage> {
     setState(() {
       _workout = workout;
       _originalExercises = originalExercises;
+      _elapsedSeconds = workout?.elapsedSeconds() ?? 0;
       _isLoading = false;
     });
 
     // ← НОВОЕ: Если тренировка уже начата - продолжаем таймер
     if (workout?.startedAt != null && _timer == null) {
-      final startTime = DateTime.parse(workout!.startedAt!);
-      final elapsed = DateTime.now().difference(startTime).inSeconds;
-      setState(() {
-        _elapsedSeconds = elapsed;
-      });
-
       // Запускаем таймер для обновления UI
       _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
         if (!mounted) return;
         if (_isPaused) return;
         if (_workout?.startedAt != null) {
-          final startTime = DateTime.parse(_workout!.startedAt!);
-          final elapsed = DateTime.now().difference(startTime).inSeconds -
-              (_workout!.totalPausedSeconds);
-          setState(() {
-            _elapsedSeconds = elapsed;
-          });
+          setState(() => _elapsedSeconds = _workout!.elapsedSeconds());
         }
       });
     }
@@ -188,23 +181,26 @@ class _WorkoutEditorPageState extends State<WorkoutEditorPage> {
     await _service.startWorkoutTimer(widget.workoutId);
     // Секундный таймер запускает _loadWorkout (startedAt уже есть) — второй не нужен
     await _loadWorkout();
-    _isPaused = false;
   }
 
 // Пауза/продолжение
   Future<void> _togglePause() async {
-    if (_isPaused) {
-      // Продолжаем
-      await _tickSaveChain; // сначала — несохранённые отметки подходов
+    final resume = _isPaused;
+    await _tickSaveChain; // сначала — несохранённые отметки подходов
+    if (resume) {
       await _service.resumeWorkout(widget.workoutId);
-      await _loadWorkout();
-      setState(() => _isPaused = false);
     } else {
-      // Пауза
-      await _tickSaveChain; // сначала — несохранённые отметки подходов
       await _service.pauseWorkout(widget.workoutId);
-      setState(() => _isPaused = true);
     }
+    // Берём из сохранённой тренировки только паузу: полная перезагрузка могла бы
+    // затереть на экране отметку подхода, сделанную в этот же момент
+    final saved = await _service.getWorkout(widget.workoutId);
+    if (!mounted || saved == null) return;
+    setState(() {
+      _workout!.pausedAt = saved.pausedAt;
+      _workout!.totalPausedSeconds = saved.totalPausedSeconds;
+      _elapsedSeconds = _workout!.elapsedSeconds();
+    });
   }
 
 // Запустить таймер отдыха
@@ -1115,15 +1111,24 @@ class _WorkoutEditorPageState extends State<WorkoutEditorPage> {
     );
   }
 
+  // Все подходы этого же упражнения (exerciseKey) в тренировке: оно может
+  // стоять в ней несколько раз
+  List<WorkoutSet> _setsOfSameExercise(Exercise exercise) {
+    final key = _service.exerciseKey(exercise);
+    return [
+      for (final e in _workout!.exercises)
+        if (_service.exerciseKey(e) == key) ...e.sets,
+    ];
+  }
+
 // Элемент списка подходов
   Widget _buildSetItem(Exercise exercise, WorkoutSet set, int index) {
-    // ← НОВОЕ: проверяем является ли этот подход новым рекордом
-    double maxBefore = _personalRecords[_service.exerciseKey(exercise)] ?? 0;
-    for (int i = 0; i < index; i++) {
-      final s = exercise.sets[i];
-      if (s.isDone && s.weight > maxBefore) maxBefore = s.weight;
-    }
-    final isPR = set.isDone && set.weight > 0 && set.weight > maxBefore;
+    // Значок PR — на самом тяжёлом подходе, побившем историю
+    final isPR = isRecordSet(
+      _setsOfSameExercise(exercise),
+      set.id,
+      _personalRecords[_service.exerciseKey(exercise)] ?? 0,
+    );
 
     return Container(
       margin: const EdgeInsets.only(bottom: 4),
@@ -1272,14 +1277,12 @@ class _WorkoutEditorPageState extends State<WorkoutEditorPage> {
         if (setIndex != -1) {
           final set = exercise.sets[setIndex];
 
-          // Максимальный вес ДО этого подхода (рекорд из истории + предыдущие подходы этой тренировки)
-          double maxBefore = _personalRecords[_service.exerciseKey(exercise)] ?? 0;
-          for (int i = 0; i < setIndex; i++) {
-            final s = exercise.sets[i];
-            if (s.isDone && s.weight > maxBefore) maxBefore = s.weight;
-          }
-
-          if (set.weight > 0 && set.weight > maxBefore) {
+          // Сравниваем с историей и со ВСЕМИ другими выполненными подходами
+          if (isNewRecord(
+            _setsOfSameExercise(exercise),
+            setId,
+            _personalRecords[_service.exerciseKey(exercise)] ?? 0,
+          )) {
             if (mounted) {
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(

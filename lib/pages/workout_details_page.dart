@@ -2,12 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
 import '../services/workout_service.dart';
 import '../models/workout_models.dart';
-import 'workout_editor_page.dart';
 import '../theme/app_colors.dart';
 import '../widgets/page_header.dart';
 import '../widgets/exercise_display.dart';
 import '../widgets/exercise_info_button.dart';
 import '../widgets/exercise_goal.dart';
+import '../widgets/start_workout.dart';
 
 class WorkoutDetailsPage extends StatefulWidget {
   final String workoutId;
@@ -297,7 +297,7 @@ class _WorkoutDetailsPageState extends State<WorkoutDetailsPage> {
       child: SizedBox(
         width: double.infinity,
         child: ElevatedButton.icon(
-          onPressed: _showRepeatWorkoutDialog,
+          onPressed: _repeatWorkout,
           icon: const Icon(Icons.repeat, size: 20),
           label: Text(
             'workout.repeat_workout'.tr(),
@@ -314,7 +314,8 @@ class _WorkoutDetailsPageState extends State<WorkoutDetailsPage> {
     );
   }
 
-  Future<void> _showRepeatWorkoutDialog() async {
+  // Обычное подтверждение «Повторить» (если нет текущей тренировки)
+  Future<bool> _confirmRepeat() async {
     final result = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -353,30 +354,14 @@ class _WorkoutDetailsPageState extends State<WorkoutDetailsPage> {
       ),
     );
 
-    if (result == true) await _copyWorkout();
+    return result == true;
   }
 
-  Future<void> _copyWorkout() async {
-    try {
-      final newWorkout = await _service.copyWorkout(widget.workoutId);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('workout.workout_copied'.tr()),
-            backgroundColor: AppColors.success,
-          ),
-        );
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (context) => WorkoutEditorPage(workoutId: newWorkout.id)),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${'workout.error'.tr()}: $e'), backgroundColor: AppColors.danger),
-        );
-      }
-    }
-  }
+  Future<void> _repeatWorkout() => repeatWorkout(
+        context,
+        widget.workoutId,
+        confirm: _confirmRepeat,
+        createdMessage: 'workout.workout_copied'.tr(),
+        replacePage: true,
+      );
 }

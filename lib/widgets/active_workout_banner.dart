@@ -43,16 +43,13 @@ class _ActiveWorkoutBannerState extends State<ActiveWorkoutBanner>
 
   Future<void> _loadActiveWorkout() async {
     final draft = await _service.getDraftWorkout();
+    if (!mounted) return;
 
     // Показываем баннер только если тренировка начата (startedAt != null)
     if (draft?.startedAt != null) {
-      final startTime = DateTime.parse(draft!.startedAt!);
-      final elapsed = DateTime.now().difference(startTime).inSeconds
-          - draft.totalPausedSeconds;
-
       setState(() {
         _activeWorkout = draft;
-        _elapsedSeconds = elapsed;
+        _elapsedSeconds = draft!.elapsedSeconds(); // на паузе — стоит
       });
 
       // Запускаем таймер если ещё не запущен
@@ -61,7 +58,7 @@ class _ActiveWorkoutBannerState extends State<ActiveWorkoutBanner>
           if (!mounted) { timer.cancel(); return; }
           if (_activeWorkout?.startedAt != null &&
               _activeWorkout?.pausedAt == null) {
-            setState(() => _elapsedSeconds++);
+            setState(() => _elapsedSeconds = _activeWorkout!.elapsedSeconds());
           }
         });
       }

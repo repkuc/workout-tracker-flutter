@@ -8,6 +8,7 @@ import '../theme/app_colors.dart';
 import '../widgets/app_bottom_sheet.dart';
 import '../widgets/tab_header.dart';
 import '../widgets/tab_visibility.dart';
+import '../widgets/start_workout.dart';
 
 class HistoryPage extends StatefulWidget {
   const HistoryPage({super.key});
@@ -243,7 +244,7 @@ class _HistoryPageState extends State<HistoryPage> with ReloadWhenVisible {
                               )
                             else ...[
                               GestureDetector(
-                                onTap: () => _showRepeatWorkoutDialog(workout),
+                                onTap: () => _repeatWorkout(workout),
                                 child: Container(
                                   padding: const EdgeInsets.all(6),
                                   decoration: BoxDecoration(
@@ -406,7 +407,8 @@ class _HistoryPageState extends State<HistoryPage> with ReloadWhenVisible {
     );
   }
 
-  Future<void> _showRepeatWorkoutDialog(Workout workout) async {
+  // Обычное подтверждение «Повторить» (если нет текущей тренировки)
+  Future<bool> _confirmRepeat() async {
     final result = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -444,33 +446,18 @@ class _HistoryPageState extends State<HistoryPage> with ReloadWhenVisible {
         ],
       ),
     );
-    if (result == true) await _copyWorkout(workout.id);
+    return result == true;
   }
 
-  Future<void> _copyWorkout(String workoutId) async {
-    try {
-      final newWorkout = await _service.copyWorkout(workoutId);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content: Text('workout.workout_copied'.tr()),
-              backgroundColor: AppColors.success),
-        );
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-              builder: (context) =>
-                  WorkoutEditorPage(workoutId: newWorkout.id)),
-        ).then((_) => _loadWorkouts());
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${'workout.error'.tr()}: $e'), backgroundColor: AppColors.danger),
-        );
-      }
-    }
-  }
+  Future<void> _repeatWorkout(Workout workout) => repeatWorkout(
+        context,
+        workout.id,
+        confirm: _confirmRepeat,
+        createdMessage: 'workout.workout_copied'.tr(),
+        onEditorClosed: () {
+          if (mounted) _loadWorkouts();
+        },
+      );
 
   Future<void> _showWorkoutActionsMenu(Workout workout) async {
     showAppBottomSheet(
@@ -487,7 +474,7 @@ class _HistoryPageState extends State<HistoryPage> with ReloadWhenVisible {
               style: const TextStyle(color: Colors.white)),
           onTap: () {
             Navigator.pop(context);
-            _showRepeatWorkoutDialog(workout);
+            _repeatWorkout(workout);
           },
         ),
         ListTile(

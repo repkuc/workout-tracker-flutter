@@ -8,6 +8,7 @@ import 'services/exercise_image_service.dart';
 import 'services/exercise_catalog_service.dart';
 import 'services/exercise_id_migration.dart';
 import 'services/builtin_exercise_merge.dart';
+import 'services/program_link_repair.dart';
 import 'services/review_prompt_service.dart';
 import 'theme/app_colors.dart';
 import 'widgets/tab_visibility.dart';
@@ -34,6 +35,9 @@ void main() async {
   // Свои упражнения с названием нового встроенного → объединить со встроенным
   // (только ещё не проверенные встроенные id; ошибок наружу не бросает)
   await BuiltinExerciseMerge().run();
+  // Повторы, которые раньше теряли связь с программой и план, → вернуть их
+  // (один раз; ошибок наружу не бросает)
+  await ProgramLinkRepair().run();
 
   // Просьба об оценке: при первом запуске с этой функцией пройденные рубежи
   // (4 / 8 / 16 тренировок) отмечаются использованными; ошибок наружу не бросает

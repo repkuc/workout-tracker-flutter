@@ -6,6 +6,7 @@ import '../models/program_models.dart';
 import 'package:flutter/foundation.dart';
 import 'exercise_catalog_service.dart';
 import 'exercise_library_service.dart';
+import 'program_service.dart';
 
 // Сервис для работы с тренировками (аналог workouts.js)
 class WorkoutService {
@@ -90,48 +91,21 @@ class WorkoutService {
 
   // === РАБОТА С ТРЕНИРОВКАМИ ===
 
-  // Создать новую тренировку
-  Future<Workout> createWorkout({
-    required String date,
-    String name = 'Тренировка',
-    String notes = '',
+  // Собрать в памяти новую пустую тренировку (Главная → «Начать тренировку»).
+  // Сохраняет её saveNewDraft.
+  Workout buildNewWorkout({
+    required String name,
     String? color,
     List<String>? muscleGroups,
-    // Новые необязательные параметры — если тренировка создаётся
-    // из шаблона программы, сюда передадут её ID и название дня.
-    // Если тренировка обычная (не из программы) — оба останутся null,
-    // и это никак не повлияет на существующий функционал.
-    String? programId,
-    String? programWorkoutName,
-    // ID дня программы — по нему потом ищется история дня («Последний раз», «Повторить»)
-    String? programWorkoutId,
-    String? programName,
-    String? copiedFromWorkoutId,
-  }) async {
-    final workout = Workout(
-      id: _uuid.v4(),
-      date: date,
-      name: name,
-      notes: notes,
-      status: 'draft',
-      color: color,
-      muscleGroups: muscleGroups ?? [],
-      // Передаём новые поля в конструктор Workout — если они null,
-      // Workout просто сохранит null, как и раньше.
-      programId: programId,
-      programWorkoutName: programWorkoutName,
-      programWorkoutId: programWorkoutId,
-      programName: programName,
-      copiedFromWorkoutId: copiedFromWorkoutId,
-    );
-
-    final workouts = await loadAllWorkouts();
-    workouts.add(workout);
-    await saveAllWorkouts(workouts);
-    await setCurrentWorkoutId(workout.id);
-
-    return workout;
-  }
+  }) =>
+      Workout(
+        id: _uuid.v4(),
+        date: getTodayDate(),
+        name: name,
+        status: 'draft',
+        color: color,
+        muscleGroups: muscleGroups,
+      );
 
   // Получить тренировку по ID
   Future<Workout?> getWorkout(String id) async {
@@ -200,13 +174,10 @@ class WorkoutService {
     workouts[index].status = 'done';
     workouts[index].finishedAt = now.toIso8601String();
 
-    // ← НОВОЕ: Рассчитываем длительность
+    // Завершили на паузе — незаконченная пауза тоже не входит в длительность
+    workouts[index].closePause(now);
     if (workouts[index].startedAt != null) {
-      final startTime = DateTime.parse(workouts[index].startedAt!);
-      final totalSeconds = now.difference(startTime).inSeconds;
-      // Вычитаем время паузы
-      workouts[index].duration =
-          totalSeconds - workouts[index].totalPausedSeconds;
+      workouts[index].duration = workouts[index].elapsedSeconds(now: now);
     }
 
     await saveAllWorkouts(workouts);
@@ -240,6 +211,9 @@ class WorkoutService {
     final index = workouts.indexWhere((w) => w.id == workoutId);
     if (index == -1) return false;
 
+    // Уже на паузе — её начало не перезаписываем
+    if (workouts[index].pausedAt != null) return true;
+
     // Сохраняем время начала паузы
     workouts[index].pausedAt = DateTime.now().toIso8601String();
     await saveAllWorkouts(workouts);
@@ -253,12 +227,7 @@ class WorkoutService {
     if (index == -1) return false;
 
     // Считаем сколько секунд была пауза и добавляем к общему времени паузы
-    if (workouts[index].pausedAt != null) {
-      final pauseStart = DateTime.parse(workouts[index].pausedAt!);
-      final pausedSeconds = DateTime.now().difference(pauseStart).inSeconds;
-      workouts[index].totalPausedSeconds += pausedSeconds;
-      workouts[index].pausedAt = null;
-    }
+    workouts[index].closePause(DateTime.now());
 
     await saveAllWorkouts(workouts);
     return true;
@@ -540,14 +509,43 @@ class WorkoutService {
     return true;
   }
 
-  // Скопировать тренировку (создать новую на основе существующей)
-  Future<Workout> copyWorkout(String workoutId) async {
-    // Загружаем оригинальную тренировку
-    final original = await getWorkout(workoutId);
-    if (original == null) {
-      throw Exception('Workout not found');
-    }
+  // «Повторить» тренировку sourceId — общий путь для Истории, Главной и
+  // деталей тренировки. Только собирает в памяти, сохраняет saveNewDraft.
+  // Правило: список упражнений и цели — из программы, подходы (вес и повторы) —
+  // из ПОВТОРЯЕМОЙ тренировки, а не из самой новой тренировки этого дня.
+  // - программа и её день есть → buildProgramDayWorkout с этой тренировкой;
+  // - программа или день удалены, либо тренировка без программы → копия как есть.
+  // Программы не читаются → исключение: молча делать копию без них нельзя.
+  Future<Workout> buildRepeatWorkout(
+    String sourceId, {
+    required String Function(String muscleKey) muscleText,
+  }) async {
+    final workouts = await loadAllWorkoutsStrict();
+    final index = workouts.indexWhere((w) => w.id == sourceId);
+    if (index == -1) throw Exception('Workout not found');
+    final source = workouts[index];
 
+    if (source.programId != null) {
+      for (final program in await ProgramService().loadAllPrograms()) {
+        for (final day in program.workouts) {
+          if (!_belongsToProgramDay(source, program.id, day.id, day.name)) {
+            continue;
+          }
+          return buildProgramDayWorkout(
+            program: program,
+            day: day,
+            lastWorkout: source,
+            muscleText: muscleText,
+          );
+        }
+      }
+    }
+    return _copyOf(source);
+  }
+
+  // Копия тренировки как есть: упражнения с планом, подходы (невыполненными),
+  // цвет, группы мышц и связь с программой (её может уже не быть — бейдж остаётся)
+  Workout _copyOf(Workout original) {
     // Создаём новую тренировку с тем же названием
     final newWorkout = Workout(
       id: _uuid.v4(),
@@ -555,6 +553,12 @@ class WorkoutService {
       name: original.name,
       notes: original.notes,
       status: 'draft',
+      color: original.color,
+      muscleGroups: List.of(original.muscleGroups),
+      programId: original.programId,
+      programWorkoutId: original.programWorkoutId,
+      programWorkoutName: original.programWorkoutName,
+      programName: original.programName,
       copiedFromWorkoutId: original.id, // ← НОВОЕ: сохраняем ID оригинала
     );
 
@@ -570,6 +574,9 @@ class WorkoutService {
         position: exercise.position,
         copiedFromExerciseId:
             exercise.id, // ← НОВОЕ: сохраняем ID оригинального упражнения
+        plannedSets: exercise.plannedSets,
+        plannedRepsMin: exercise.plannedRepsMin,
+        plannedRepsMax: exercise.plannedRepsMax,
       );
 
       // Копируем все подходы (но делаем их невыполненными)
@@ -586,14 +593,6 @@ class WorkoutService {
 
       newWorkout.exercises.add(newExercise);
     }
-
-    // Сохраняем новую тренировку
-    final workouts = await loadAllWorkouts();
-    workouts.add(newWorkout);
-    await saveAllWorkouts(workouts);
-
-    // Устанавливаем как текущую тренировку
-    await setCurrentWorkoutId(newWorkout.id);
 
     return newWorkout;
   }
@@ -877,7 +876,7 @@ class WorkoutService {
               key) {
             continue;
           }
-          // Связь с упражнением прошлой тренировки — как в copyWorkout: по ней
+          // Связь с упражнением прошлой тренировки — как в _copyOf: по ней
           // редактор показывает прошлый объём и разницу (у тренировки и у
           // каждого упражнения). Новые в дне упражнения остаются без связи.
           if (linkedOldIds.add(old.id)) exercise.copiedFromExerciseId = old.id;
@@ -900,8 +899,12 @@ class WorkoutService {
 
   // Сохранить новую тренировку-черновик целиком: одно чтение и одна запись
   // истории (а не по записи на каждое упражнение и подход), текущий черновик = она.
-  Future<void> saveNewDraft(Workout workout) async {
-    final workouts = await loadAllWorkouts();
+  // replaceDraftId — прежний черновик, который она заменяет: удаляется той же
+  // записью, поэтому при сбое он не теряется. Завершённую тренировку так не удалить.
+  // Битая история → исключение: иначе одна новая тренировка затёрла бы её целиком.
+  Future<void> saveNewDraft(Workout workout, {String? replaceDraftId}) async {
+    final workouts = await loadAllWorkoutsStrict();
+    workouts.removeWhere((w) => w.id == replaceDraftId && w.status == 'draft');
     workouts.add(workout);
     await saveAllWorkouts(workouts);
     await setCurrentWorkoutId(workout.id);

@@ -17,9 +17,6 @@ import '../services/program_service.dart';
 // настоящую Workout на основе шаблона ProgramWorkout.
 import '../services/workout_service.dart';
 
-// Подключаем редактор тренировки — на него мы перейдём после того как
-// создадим Workout из шаблона программы.
-import 'workout_editor_page.dart';
 // Подключаем модели тренировок, чтобы создать Workout и Exercise.
 import '../models/workout_models.dart';
 
@@ -32,6 +29,7 @@ import '../widgets/app_bottom_sheet.dart';
 import '../widgets/weekday_selector.dart';
 import '../widgets/day_exercises_editor.dart';
 import '../widgets/program_exercise_row.dart';
+import '../widgets/start_workout.dart';
 
 class ProgramDetailsPage extends StatefulWidget {
   // Экран получает не саму программу, а только её ID.
@@ -833,29 +831,28 @@ class _ProgramDetailsPageState extends State<ProgramDetailsPage> {
       ProgramWorkout template, Workout? lastWorkout) async {
     if (_creatingWorkout) return; // повторные нажатия, пока создаём
     _creatingWorkout = true;
-    _spinnerTimer = Timer(const Duration(milliseconds: 300), () {
-      if (mounted) setState(() => _spinnerDayId = template.id);
-    });
 
     try {
-      final workout = _workoutService.buildProgramDayWorkout(
-        program: _program!,
-        day: template,
-        lastWorkout: lastWorkout,
-        muscleText: (key) => 'workout.muscle_$key'.tr(),
+      await startWorkout(
+        context,
+        build: () async {
+          // Индикатор — только на само создание, а не пока открыт диалог
+          _spinnerTimer = Timer(const Duration(milliseconds: 300), () {
+            if (mounted) setState(() => _spinnerDayId = template.id);
+          });
+          return _workoutService.buildProgramDayWorkout(
+            program: _program!,
+            day: template,
+            lastWorkout: lastWorkout,
+            muscleText: workoutMuscleText,
+          );
+        },
+        // Сработает, когда вернёмся из редактора — надёжнее, чем
+        // didChangeDependencies: он не вызывается при обычном Navigator.pop().
+        onEditorClosed: () {
+          if (mounted) _loadProgram();
+        },
       );
-      await _workoutService.saveNewDraft(workout);
-
-      if (mounted) {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-              builder: (context) => WorkoutEditorPage(workoutId: workout.id)),
-        ).then((_) => _loadProgram());
-        // .then() гарантированно сработает когда мы вернёмся с экрана
-        // редактора тренировки — надёжнее чем полагаться на didChangeDependencies,
-        // которое не всегда переигрывается при обычном Navigator.pop().
-      }
     } finally {
       _spinnerTimer?.cancel();
       _creatingWorkout = false;
